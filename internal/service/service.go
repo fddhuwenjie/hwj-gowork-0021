@@ -191,7 +191,7 @@ func (s *Service) ListPendingSensorsByThreshold(threshold float64) ([]model.Sens
 			// 可能没有现场测量？理论上待校准状态一定有超限现场测量，但如果数据异常跳过
 			continue
 		}
-		if latestFM.ExceedsThreshold && latestFM.Drift > threshold {
+		if latestFM.ExceedsThreshold && latestFM.Drift < threshold {
 			result = append(result, *sensor)
 		}
 	}
