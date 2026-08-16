@@ -115,7 +115,7 @@ func (s *Service) AddFieldMeasurement(sensorID string, value float64, measuredAt
 	}
 	// 计算漂移
 	drift := math.Abs(value - ref.Value)
-	exceeds := drift >= sensor.Threshold
+	exceeds := drift > sensor.Threshold
 	fm := &model.FieldMeasurement{
 		ID:               s.nextID("fm"),
 		SensorID:         sensorID,
