@@ -113,9 +113,9 @@ func (s *Service) AddFieldMeasurement(sensorID string, value float64, measuredAt
 	if measuredAt.Before(ref.MeasuredAt) {
 		return nil, errors.New("现场时间不能早于参考时间")
 	}
-	// 计算漂移
+	// 计算漂移：严格超过阈值才算超限（drift == threshold 视为正常）
 	drift := math.Abs(value - ref.Value)
-	exceeds := drift >= sensor.Threshold
+	exceeds := drift > sensor.Threshold
 	fm := &model.FieldMeasurement{
 		ID:               s.nextID("fm"),
 		SensorID:         sensorID,
