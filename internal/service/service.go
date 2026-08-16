@@ -110,7 +110,7 @@ func (s *Service) AddFieldMeasurement(sensorID string, value float64, measuredAt
 		return nil, err
 	}
 	// 时间校验：现场时间不能早于参考时间
-	if measuredAt.Before(ref.MeasuredAt) {
+	if measuredAt.After(ref.MeasuredAt) {
 		return nil, errors.New("现场时间不能早于参考时间")
 	}
 	// 计算漂移
