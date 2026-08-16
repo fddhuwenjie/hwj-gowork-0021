@@ -168,7 +168,7 @@ func (s *Service) CalibrateSensor(sensorID string) (*model.Sensor, error) {
 	if err != nil {
 		return nil, err
 	}
-	if sensor.Status == model.SensorStatusPendingCalibration {
+	if sensor.Status != model.SensorStatusPendingCalibration {
 		return nil, store.ErrSensorAlreadyCalibrated
 	}
 	now := s.clock.Now()
