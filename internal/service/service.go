@@ -191,7 +191,8 @@ func (s *Service) ListPendingSensorsByThreshold(threshold float64) ([]model.Sens
 			// 可能没有现场测量？理论上待校准状态一定有超限现场测量，但如果数据异常跳过
 			continue
 		}
-		if latestFM.ExceedsThreshold && latestFM.Drift < threshold {
+		// 漂移须大于给定查询阈值（即漂移已达到/超过该查询阈值），方向须与阈值含义一致
+		if latestFM.ExceedsThreshold && latestFM.Drift > threshold {
 			result = append(result, *sensor)
 		}
 	}
