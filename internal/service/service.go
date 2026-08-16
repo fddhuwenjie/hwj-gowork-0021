@@ -146,7 +146,8 @@ func (s *Service) ReviewFieldMeasurement(fieldMeasurementID, reviewer string) (*
 	if err != nil {
 		return nil, err
 	}
-	if fm.Reviewed && reviewer == "" {
+	// 复核门禁：每条现场测量只能复核一次，已复核则拒绝，避免原复核人和时间被覆盖
+	if fm.Reviewed {
 		return nil, store.ErrFieldAlreadyReviewed
 	}
 	fm.Reviewed = true

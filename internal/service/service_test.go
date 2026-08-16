@@ -113,6 +113,55 @@ func TestReviewFieldMeasurement_Duplicate(t *testing.T) {
 	}
 }
 
+// TestReviewFieldMeasurement_PreservesOriginalReviewer 回归测试：
+// 首次复核成功后，另一位人员再次复核应被拒绝，且原复核人和时间不得被覆盖。
+func TestReviewFieldMeasurement_PreservesOriginalReviewer(t *testing.T) {
+	// 使用可推进时钟：第二次复核若错误地成功，会写入更晚的时间，便于断言时间未被覆盖
+	clock := &stepClock{t: time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC)}
+	memStore := store.NewMemoryStore()
+	svc := NewService(memStore, clock)
+	_, _ = svc.RegisterBuoy("b1", "测试浮标", 0, 0)
+	_, _ = svc.RegisterSensor("s1", "b1", "0-35", "°C", 0.5)
+
+	refTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
+	_, _ = svc.AddReferenceMeasurement("s1", 20.0, refTime)
+	fm, _ := svc.AddFieldMeasurement("s1", 21.0, refTime.Add(time.Hour))
+
+	// 首次复核：张三，应正常保存
+	first, err := svc.ReviewFieldMeasurement(fm.ID, "张三")
+	if err != nil {
+		t.Fatalf("首次复核失败: %v", err)
+	}
+	if !first.Reviewed || first.Review.Reviewer != "张三" {
+		t.Fatalf("首次复核未正确记录: %+v", first.Review)
+	}
+	originalReviewAt := first.Review.ReviewedAt
+
+	// 推进时钟，使第二次复核若成功会写入不同的时间
+	clock.advance(time.Hour)
+
+	// 另一位人员再次复核：应被门禁拒绝
+	_, err = svc.ReviewFieldMeasurement(fm.ID, "李四")
+	if !errors.Is(err, store.ErrFieldAlreadyReviewed) {
+		t.Fatalf("重复复核应返回 ErrFieldAlreadyReviewed，实际: %v", err)
+	}
+
+	// 重新读取，确认原复核人和时间未被覆盖
+	got, err := svc.store.GetFieldMeasurement(fm.ID)
+	if err != nil {
+		t.Fatalf("GetFieldMeasurement failed: %v", err)
+	}
+	if !got.Reviewed {
+		t.Fatalf("复核状态应为 true")
+	}
+	if got.Review.Reviewer != "张三" {
+		t.Errorf("原复核人被覆盖，期望 张三，实际 %s", got.Review.Reviewer)
+	}
+	if !got.Review.ReviewedAt.Equal(originalReviewAt) {
+		t.Errorf("原复核时间被覆盖，期望 %v，实际 %v", originalReviewAt, got.Review.ReviewedAt)
+	}
+}
+
 func TestCalibrateSensor_StateRecovery(t *testing.T) {
 	svc, _, _ := setupService(t)
 	refTime := time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC)
@@ -217,6 +266,14 @@ func TestFixedClockProducesUniqueMeasurementIDs(t *testing.T) {
 		t.Fatalf("固定时钟下现场测量 ID 重复: %s", fm1.ID)
 	}
 }
+
+// stepClock 可推进时钟，用于让第二次复核若成功会写入更新的时间，从而断言时间未被覆盖
+type stepClock struct {
+	t time.Time
+}
+
+func (c *stepClock) Now() time.Time { return c.t }
+func (c *stepClock) advance(d time.Duration) { c.t = c.t.Add(d) }
 
 func TestConcurrentReviewOnlySucceedsOnce(t *testing.T) {
 	svc, _, _ := setupService(t)
