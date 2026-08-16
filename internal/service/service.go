@@ -146,7 +146,7 @@ func (s *Service) ReviewFieldMeasurement(fieldMeasurementID, reviewer string) (*
 	if err != nil {
 		return nil, err
 	}
-	if fm.Reviewed {
+	if fm.Reviewed && reviewer == "" {
 		return nil, store.ErrFieldAlreadyReviewed
 	}
 	fm.Reviewed = true
